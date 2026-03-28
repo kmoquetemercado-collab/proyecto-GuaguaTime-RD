@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuaguaTime RD FINAL PRO</title>
+
+<style>
+:root {
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9;
+    --accent:#22c55e; --metro:#22c55e;
+    --omsa:#f59e0b; --concho:#3b82f6;
+    --motor:#ef4444; --line:#334155;
+}
+.light { --bg:#f8fafc; --card:#fff; --text:#0f172a; --line:#e2e8f0; }
+
+body{margin:0;font-family:sans-serif;background:var(--bg);color:var(--text);}
+header{display:flex;justify-content:space-between;padding:1rem;background:var(--card);}
+main{display:grid;grid-template-columns:1fr;gap:1rem;padding:1rem;}
+
+.card{background:var(--card);padding:1rem;border-radius:16px;border:1px solid var(--line);}
+button{background:var(--accent);color:#fff;border:none;padding:.6rem;border-radius:10px;cursor:pointer;width:100%;}
+select{padding:.6rem;width:100%;margin-top:.5rem;}
+
+.route-card{padding:1rem;margin-top:10px;border-left:5px solid var(--line);}
+.best{border-left-color:gold;}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>🚇 GuaguaTime RD FINAL PRO</h2>
+<button onclick="document.body.classList.toggle('light')">🌓</button>
+</header>
+
+<main>
+
+<section>
+
+<div class="card">
+<label>Desde:</label>
+<select id="origin"></select>
+
+<label>Hacia:</label>
+<select id="destiny"></select>
+
+<h4>Condiciones</h4>
+<label><input type="checkbox" id="lluvia"> Lluvia</label>
+<label><input type="checkbox" id="horaPico"> Hora pico</label>
+<label><input type="checkbox" id="paro"> Paro</label>
+
+<h4>Ordenar por:</h4>
+<select id="orden">
+<option value="tiempo">Tiempo</option>
+<option value="costo">Costo</option>
+<option value="transbordos">Transbordos</option>
+</select>
+
+<button onclick="calcular()">Calcular</button>
+</div>
+
+<div id="results"></div>
+
+<div class="card">
+<h3>⭐ Favoritos</h3>
+<div id="fav"></div>
+</div>
+
+</section>
+
+</main>
+
+<script>
+
+// ================= DATA =================
+const DATA = {
+
+puntos:{
+"Villa Mella":[300,60],
+"Los Mina":[480,180],
+"SDE (Ens. Ozama)":[450,280],
+"Zona Colonial":[380,320],
+"Gazcue":[300,330],
+"UASD":[250,350],
+"Naco / Piantini":[280,220],
+"KM 9 (Duarte)":[120,200],
+"Pintura":[100,340],
+"Los Alcarrizos":[50,80]
+},
+
+conexiones:[
+
+// METRO
+{a:"Villa Mella",b:"Naco / Piantini",t:20,c:35,tipo:"metro"},
+{a:"Naco / Piantini",b:"UASD",t:12,c:35,tipo:"metro"},
+{a:"UASD",b:"Gazcue",t:8,c:35,tipo:"metro"},
+{a:"Gazcue",b:"Zona Colonial",t:10,c:35,tipo:"metro"},
+{a:"KM 9 (Duarte)",b:"Naco / Piantini",t:18,c:35,tipo:"metro"},
+{a:"Los Alcarrizos",b:"KM 9 (Duarte)",t:20,c:35,tipo:"metro"},
+
+// OMSA
+{a:"Pintura",b:"UASD",t:25,c:20,tipo:"omsa"},
+{a:"Gazcue",b:"Zona Colonial",t:12,c:20,tipo:"omsa"},
+{a:"Los Mina",b:"Zona Colonial",t:35,c:20,tipo:"omsa"},
+
+// CONCHO
+{a:"Villa Mella",b:"Los Mina",t:25,c:50,tipo:"concho"},
+{a:"Los Mina",b:"SDE (Ens. Ozama)",t:15,c:50,tipo:"concho"},
+{a:"SDE (Ens. Ozama)",b:"Zona Colonial",t:15,c:50,tipo:"concho"},
+{a:"Naco / Piantini",b:"Gazcue",t:15,c:50,tipo:"concho"},
+{a:"KM 9 (Duarte)",b:"Pintura",t:12,c:50,tipo:"concho"},
+
+// MOTOR
+{a:"Gazcue",b:"UASD",t:8,c:80,tipo:"motor"},
+{a:"Zona Colonial",b:"Gazcue",t:6,c:80,tipo:"motor"},
+{a:"Los Mina",b:"Zona Colonial",t:20,c:120,tipo:"motor"},
+
+// MIXTAS
+{a:"Villa Mella",b:"Zona Colonial",t:35,c:60,tipo:"metro+concho"},
+{a:"Los Alcarrizos",b:"Zona Colonial",t:45,c:70,tipo:"metro+omsa"}
+
+],
+
+condiciones:{
+lluvia:{tiempo_pct:20,costo_extra:10},
+horaPico:{tiempo_pct:30,costo_extra:0},
+paro:{tiempo_pct:50,costo_extra:20}
+}
+
+};
+
+// ================= SELECT =================
+const o=document.getElementById("origin");
+const d=document.getElementById("destiny");
+
+Object.keys(DATA.puntos).forEach(p=>{
+o.innerHTML+=`<option>${p}</option>`;
+d.innerHTML+=`<option>${p}</option>`;
+});
+
+// ================= CALCULO =================
+function calcRuta(ruta){
+let t=0,c=0;
+
+ruta.forEach(r=>{t+=r.t;c+=r.c;});
+
+if(lluvia.checked){
+t*=1+(DATA.condiciones.lluvia.tiempo_pct/100);
+c+=DATA.condiciones.lluvia.costo_extra;
+}
+if(horaPico.checked){
+t*=1+(DATA.condiciones.horaPico.tiempo_pct/100);
+}
+if(paro.checked){
+t*=1+(DATA.condiciones.paro.tiempo_pct/100);
+c+=DATA.condiciones.paro.costo_extra;
+}
+
+return {
+ruta,
+tiempo:Math.round(t),
+costo:c,
+transbordos:ruta.length-1
+};
+}
+
+// ================= BUSCAR =================
+function calcular(){
+
+let rutas=[];
+
+DATA.conexiones.forEach(c1=>{
+if(c1.a===o.value && c1.b===d.value) rutas.push([c1]);
+
+DATA.conexiones.forEach(c2=>{
+if(c1.a===o.value && c2.a===c1.b && c2.b===d.value){
+rutas.push([c1,c2]);
+}
+
+DATA.conexiones.forEach(c3=>{
+if(c1.a===o.value && c2.a===c1.b && c3.a===c2.b && c3.b===d.value){
+rutas.push([c1,c2,c3]);
+}
+});
+});
+});
+
+let res=rutas.map(calcRuta);
+
+let orden=document.getElementById("orden").value;
+res.sort((a,b)=>a[orden]-b[orden]);
+
+mostrar(res);
+}
+
+// ================= MOSTRAR =================
+function mostrar(rutas){
+let cont=document.getElementById("results");
+cont.innerHTML="<h3>Resultados</h3>";
+
+if(rutas.length===0){
+cont.innerHTML+="No hay rutas disponibles";
+return;
+}
+
+rutas.forEach((r,i)=>{
+cont.innerHTML+=`
+<div class="route-card ${i===0?'best':''}">
+${r.ruta.map(x=>x.tipo).join(" → ")}
+<br>⏱ ${r.tiempo} min | 💰 RD$${r.costo}
+<br><button onclick="save(${i})">Guardar</button>
+</div>`;
+});
+
+window.tmp=rutas;
+}
+
+// ================= FAVORITOS =================
+function save(i){
+let f=JSON.parse(localStorage.getItem("favs"))||[];
+f.push(window.tmp[i]);
+localStorage.setItem("favs",JSON.stringify(f));
+loadFav();
+}
+
+function loadFav(){
+let f=JSON.parse(localStorage.getItem("favs"))||[];
+let cont=document.getElementById("fav");
+cont.innerHTML="";
+
+f.forEach(r=>{
+cont.innerHTML+=`
+<div>${r.ruta.map(x=>x.tipo).join(" → ")} | RD$${r.costo}</div>`;
+});
+}
+loadFav();
+
+</script>
+
+</body>
+</html>
